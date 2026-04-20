@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareVoice</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #faf8f4;
+    --warm-white: #ffffff;
+    --border: #e8e3da;
+    --text: #1a1714;
+    --muted: #7a746b;
+    --hint: #b5afa6;
+    --calm: #1D9E75;
+    --content: #639922;
+    --anxious: #EF9F27;
+    --confused: #BA7517;
+    --agitated: #D85A30;
+    --distressed: #E24B4A;
+    --withdrawn: #888780;
+    --radius: 12px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1.5rem;
+  }
+
+  .container { width: 100%; max-width: 580px; }
+
+  header { text-align: center; margin-bottom: 2.5rem; }
+
+  header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    font-weight: 400;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  header p {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.6;
+  }
+
+  .card {
+    background: var(--warm-white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .record-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 2rem 1.5rem;
+  }
+
+  .record-btn {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: var(--warm-white);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .record-btn:hover { border-color: #c8c0b5; background: var(--cream); }
+
+  .record-btn.recording {
+    border-color: #F09595;
+    background: #fff5f5;
+  }
+
+  .record-btn.recording::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    border: 1.5px solid #F09595;
+    opacity: 0;
+    animation: ripple 1.4s ease-out infinite;
+  }
+
+  @keyframes ripple {
+    0%   { inset: -4px; opacity: 0.6; }
+    100% { inset: -18px; opacity: 0; }
+  }
+
+  .mic-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--text);
+    transition: background 0.2s;
+  }
+
+  .record-btn.recording .mic-dot { background: #E24B4A; }
+
+  .record-status {
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .record-status strong { color: var(--text); font-weight: 500; }
+
+  .timer {
+    font-size: 28px;
+    font-family: 'DM Serif Display', serif;
+    color: var(--text);
+    letter-spacing: 1px;
+    display: none;
+  }
+
+  .timer.visible { display: block; }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--hint);
+    margin-bottom: 10px;
+  }
+
+  .transcript-text {
+    font-size: 16px;
+    line-height: 1.7;
+    color: var(--text);
+    min-height: 60px;
+  }
+
+  .transcript-text.empty { color: var(--hint); font-size: 14px; }
+
+  .emotion-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+
+  .emotion-item { display: flex; flex-direction: column; gap: 5px; }
+
+  .emotion-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+  }
+
+  .emotion-name { color: var(--text); font-weight: 500; }
+  .emotion-pct  { color: var(--muted); font-size: 12px; }
+
+  .bar-track {
+    height: 4px;
+    background: #ede9e2;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.6s ease;
+  }
+
+  .dominant-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 1rem;
+  }
+
+  .insight-box {
+    background: var(--cream);
+    border-radius: 8px;
+    padding: 1rem 1.1rem;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text);
+    border-left: 3px solid var(--border);
+    margin-bottom: 1rem;
+  }
+
+  /* Intent box — slightly warmer to distinguish from insight */
+  .intent-box {
+    background: #fdf6ec;
+    border-radius: 8px;
+    padding: 1rem 1.1rem;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text);
+    border-left: 3px solid #e8c97a;
+  }
+
+  .intent-box .intent-label {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #BA7517;
+    margin-bottom: 6px;
+  }
+
+  .hidden { display: none !important; }
+
+  .spinner-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--muted);
+    padding: 1.5rem;
+    justify-content: center;
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--muted);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    font-size: 13px;
+    color: #A32D2D;
+    background: #FCEBEB;
+    border: 1px solid #F7C1C1;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin-top: 0.5rem;
+  }
+
+  .step-labels {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .step-pill {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--cream);
+  }
+
+  .step-pill.active {
+    border-color: #BA7517;
+    color: #BA7517;
+    background: #fdf6ec;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>CareVoice</h1>
+    <p>Transcribes speech, detects emotional state, and infers underlying intent —<br>so caretakers see not just what was said, but what was meant.</p>
+  </header>
+
+  <!-- Record card -->
+  <div class="card">
+    <div class="record-wrap">
+      <button class="record-btn" id="recordBtn" onclick="toggleRecord()" aria-label="Record">
+        <div class="mic-dot" id="micDot"></div>
+      </button>
+      <div class="timer" id="timer">0:00</div>
+      <div class="record-status" id="statusText">
+        <strong>Press to record</strong> — speak for up to 30 seconds
+      </div>
+    </div>
+  </div>
+
+  <!-- Transcript card -->
+  <div class="card">
+    <div class="section-label">Transcript</div>
+    <div class="transcript-text empty" id="transcriptText">Recording will appear here...</div>
+  </div>
+
+  <!-- Loading -->
+  <div class="card hidden" id="loadingCard">
+    <div class="step-labels" id="stepLabels">
+      <span class="step-pill active" id="stepHume">Hume prosody analysis</span>
+      <span class="step-pill" id="stepClaude">Claude intent interpretation</span>
+    </div>
+    <div class="spinner-wrap">
+      <div class="spinner"></div>
+      <span id="loadingText">Analysing voice with Hume...</span>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box hidden" id="errorBox"></div>
+
+  <!-- Results card -->
+  <div class="card hidden" id="resultsCard">
+
+    <div class="section-label">Emotional state — inferred from transcript</div>
+    <div id="dominantBadge" class="dominant-badge"></div>
+    <div class="emotion-grid" id="emotionGrid"></div>
+
+    <div class="section-label" style="margin-top:1rem;">Caretaker response</div>
+    <div class="insight-box" id="insightText"></div>
+
+    <div class="section-label" style="margin-top:1rem;">What they might mean</div>
+    <div class="intent-box">
+      <div id="intentText" style="font-size:14px; line-height:1.65;"></div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  const COLORS = {
+    Calm:       '#1D9E75',
+    Content:    '#639922',
+    Anxious:    '#EF9F27',
+    Confused:   '#BA7517',
+    Agitated:   '#D85A30',
+    Distressed: '#E24B4A',
+    Withdrawn:  '#888780',
+  };
+
+  let mediaRecorder, chunks = [], isRecording = false;
+  let timerInterval, seconds = 0;
+
+  function toggleRecord() {
+    isRecording ? stopRecording() : startRecording();
+  }
+
+  async function startRecording() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      chunks = [];
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = e => chunks.push(e.data);
+      mediaRecorder.onstop = () => { stream.getTracks().forEach(t => t.stop()); sendAudio(); };
+      mediaRecorder.start(1000);
+
+      isRecording = true;
+      seconds = 0;
+      document.getElementById('recordBtn').classList.add('recording');
+      document.getElementById('timer').classList.add('visible');
+      document.getElementById('statusText').innerHTML = '<strong>Recording...</strong> — press again to stop';
+      document.getElementById('resultsCard').classList.add('hidden');
+      document.getElementById('errorBox').classList.add('hidden');
+      document.getElementById('transcriptText').textContent = 'Recording will appear here...';
+      document.getElementById('transcriptText').classList.add('empty');
+
+      timerInterval = setInterval(() => {
+        seconds++;
+        const m = Math.floor(seconds / 60);
+        const s = String(seconds % 60).padStart(2, '0');
+        document.getElementById('timer').textContent = `${m}:${s}`;
+        if (seconds >= 30) stopRecording();
+      }, 1000);
+
+    } catch(e) {
+      showError('Microphone access denied. Please allow microphone access and try again.');
+    }
+  }
+
+  function stopRecording() {
+    if (!isRecording) return;
+    isRecording = false;
+    clearInterval(timerInterval);
+    mediaRecorder.stop();
+    document.getElementById('recordBtn').classList.remove('recording');
+    document.getElementById('timer').classList.remove('visible');
+    document.getElementById('statusText').innerHTML = '<strong>Press to record again</strong>';
+  }
+
+  async function sendAudio() {
+    const blob = new Blob(chunks, { type: 'audio/webm' });
+    console.log('Audio blob size:', blob.size, 'bytes, chunks:', chunks.length);
+    if (blob.size < 5000) {
+      showError('Recording too short or microphone not capturing audio. Please speak clearly and record for at least 2 seconds.');
+      return;
+    }
+    const form = new FormData();
+    form.append('audio', blob, 'recording.webm');
+
+    document.getElementById('loadingCard').classList.remove('hidden');
+    document.getElementById('resultsCard').classList.add('hidden');
+    document.getElementById('stepHume').classList.add('active');
+    document.getElementById('stepClaude').classList.remove('active');
+    document.getElementById('loadingText').textContent = 'Transcribing audio...';
+
+    // Fake step progress for UX — Hume takes ~10s, Claude ~2s
+    setTimeout(() => {
+      document.getElementById('stepHume').classList.remove('active');
+      document.getElementById('stepClaude').classList.add('active');
+      document.getElementById('loadingText').textContent = 'Interpreting meaning with Claude...';
+    }, 10000);
+
+    try {
+      const resp = await fetch('/analyse', { method: 'POST', body: form });
+      const data = await resp.json();
+      if (data.error) { showError(data.error); return; }
+
+      document.getElementById('transcriptText').textContent = data.transcript || '(no speech detected)';
+      document.getElementById('transcriptText').classList.remove('empty');
+      showResults(data);
+    } catch(e) {
+      showError('Something went wrong. Is the Flask server running?');
+    } finally {
+      document.getElementById('loadingCard').classList.add('hidden');
+    }
+  }
+
+  function showResults(data) {
+    const color = COLORS[data.dominant] || '#888780';
+
+    const badge = document.getElementById('dominantBadge');
+    badge.textContent = data.dominant;
+    badge.style.background = color + '18';
+    badge.style.color = color;
+    badge.style.border = `1px solid ${color}40`;
+
+    const grid = document.getElementById('emotionGrid');
+    grid.innerHTML = '';
+    data.emotions.forEach(em => {
+      const c = COLORS[em.label] || '#888780';
+      grid.innerHTML += `
+        <div class="emotion-item">
+          <div class="emotion-row">
+            <span class="emotion-name">${em.label}</span>
+            <span class="emotion-pct">${em.score}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${em.score}%; background:${c};"></div>
+          </div>
+        </div>`;
+    });
+
+    document.getElementById('insightText').textContent = data.insight;
+    document.getElementById('intentText').textContent = data.intent;
+    document.getElementById('resultsCard').classList.remove('hidden');
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorBox');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+</script>
+</body>
+</html>
